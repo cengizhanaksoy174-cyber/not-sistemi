@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Öğrenci Not Sistemi</title>
+    <script src="https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js"></script>
+    <style>
+        /* Basit ve temiz tasarım */
+        body { font-family: sans-serif; background-color: #f4f6f8; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; }
+        .panel { background: white; padding: 2rem; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.1); width: 90%; max-width: 400px; text-align: center; }
+        h2 { color: #2c3e50; margin-bottom: 1.5rem; }
+        input { width: 100%; padding: 12px; margin: 8px 0; border: 1px solid #ddd; border-radius: 6px; box-sizing: border-box; font-size: 16px; }
+        button { width: 100%; padding: 12px; background-color: #3498db; color: white; border: none; border-radius: 6px; font-size: 16px; cursor: pointer; margin-top: 10px; }
+        button:hover { background-color: #2980b9; }
+        #sonucAlani { margin-top: 20px; display: none; padding: 15px; border-radius: 8px; }
+        .basarili { background-color: #d1e7dd; color: #0f5132; border: 1px solid #badbcc; }
+        .hatali { background-color: #f8d7da; color: #842029; border: 1px solid #f5c2c7; }
+        .not-degeri { font-size: 32px; font-weight: bold; margin: 10px 0; color: #2c3e50; }
+        .footer { margin-top: 20px; font-size: 12px; color: #999; }
+    </style>
+</head>
+<body>
+
+<div class="panel">
+    <h2>Sınav Sonuç Portalı</h2>
+    
+    <input type="number" id="ogrNo" placeholder="Öğrenci No (Örn: 1001)">
+    <input type="password" id="sifre" placeholder="Şifre">
+    <button onclick="sorgula()">Notumu Göster</button>
+
+    <div id="sonucAlani"></div>
+    <div class="footer">Veriler Excel dosyasından anlık çekilmektedir.</div>
+</div>
+
+<script>
+    // === AYARLAR ===
+    const EXCEL_DOSYA_ADI = "./veri.xlsx"; // Excel dosyanızın adı bu olmalı
+
+    let ogrenciListesi = [];
+
+    // Sayfa açılınca Excel'i arka planda yükle
+    window.onload = function() {
+        fetch(EXCEL_DOSYA_ADI)
+        .then(res => {
+            if(!res.ok) throw new Error("Excel dosyası bulunamadı.");
+            return res.arrayBuffer();
+        })
+        .then(data => {
+            const workbook = XLSX.read(data, {type: 'array'});
+            const sheetName = workbook.SheetNames[0];
+            const sheet = workbook.Sheets[sheetName];
+            // Excel verisini JSON'a çevir
+            ogrenciListesi = XLSX.utils.sheet_to_json(sheet);
+            console.log("Veriler yüklendi. Toplam öğrenci:", ogrenciListesi.length);
+        })
+        .catch(err => {
+            console.error("Hata:", err);
+            document.getElementById("sonucAlani").innerHTML = "Sistem şu an bakımda (Excel dosyası okunamadı).";
+            document.getElementById("sonucAlani").style.display = "block";
+            document.getElementById("sonucAlani").className = "hatali";
+        });
+    }
+
+    function sorgula() {
+        const noGirilen = document.getElementById("ogrNo").value.trim();
+        const sifreGirilen = document.getElementById("sifre").value.trim();
+        const ekran = document.getElementById("sonucAlani");
+
+        if(!noGirilen || !sifreGirilen) {
+            alert("Lütfen numara ve şifre giriniz.");
+            return;
+        }
+
+        // Excel'deki sütun adlarına göre arama (no, sifre)
+        // == kullanıyoruz çünkü Excel'den sayı gelebilir, input string'dir.
+        const bulunan = ogrenciListesi.find(ogr => ogr.no == noGirilen && ogr.sifre == sifreGirilen);
+
+        ekran.style.display = "block";
+
+        if (bulunan) {
+            ekran.className = "basarili";
+            ekran.innerHTML = `
+                <div>Sayın <strong>${bulunan.ad}</strong></div>
+                <div>Sınav Notunuz:</div>
+                <div class="not-degeri">${bulunan.notu}</div>
+            `;
+        } else {
+            ekran.className = "hatali";
+            ekran.innerHTML = "Numara veya şifre hatalı!<br>Lütfen bilgilerinizi kontrol ediniz.";
+        }
+    }
+</script>
+
+</body>
+</html>
